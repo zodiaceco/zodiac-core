@@ -48,7 +48,7 @@ contract TestModule is Module {
     uint256 value,
     bytes memory data,
     Operation operation
-  ) external returns (bool) {
+  ) external whenNotPaused returns (bool) {
     return exec(to, value, data, operation);
   }
 
@@ -57,7 +57,7 @@ contract TestModule is Module {
     uint256 value,
     bytes memory data,
     Operation operation
-  ) external returns (bool, bytes memory) {
+  ) external whenNotPaused returns (bool, bytes memory) {
     return execAndReturnData(to, value, data, operation);
   }
 }
@@ -84,7 +84,7 @@ contract TestGuardableModule is GuardableModule {
     uint256 value,
     bytes memory data,
     Operation operation
-  ) external returns (bool) {
+  ) external whenNotPaused returns (bool) {
     return exec(to, value, data, operation);
   }
 
@@ -93,7 +93,7 @@ contract TestGuardableModule is GuardableModule {
     uint256 value,
     bytes memory data,
     Operation operation
-  ) external returns (bool, bytes memory) {
+  ) external whenNotPaused returns (bool, bytes memory) {
     return execAndReturnData(to, value, data, operation);
   }
 }
@@ -165,6 +165,27 @@ contract TestModifier is Modifier {
         moduleTx.data,
         moduleTx.operation
       );
+  }
+
+  /// @dev Reaches `exec` without `moduleOnly`, using `whenNotPaused` directly
+  ///      as an entry point that executes an already queued transaction does.
+  function execWithoutModuleOnly(
+    address to,
+    uint256 value,
+    bytes calldata data,
+    Operation operation
+  ) external whenNotPaused returns (bool) {
+    return exec(to, value, data, operation);
+  }
+
+  /// @dev As `execWithoutModuleOnly`, for `execAndReturnData`.
+  function execAndReturnDataWithoutModuleOnly(
+    address to,
+    uint256 value,
+    bytes calldata data,
+    Operation operation
+  ) external whenNotPaused returns (bool, bytes memory) {
+    return execAndReturnData(to, value, data, operation);
   }
 
   /// @dev sentOrSignedByModule() outside of any authenticated call.

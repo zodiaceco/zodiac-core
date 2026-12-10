@@ -25,7 +25,8 @@ import {
 
 const chain = await startChain();
 const { deployContract, loadFixture, assertions, testClient } = chain;
-const [owner, alice, bob, charlie] = chain.walletClients;
+const [owner, alice, bob, charlie, councilOwner] = chain.walletClients;
+const asCouncilOwner = { account: councilOwner.account };
 
 after(() => chain.stop());
 
@@ -36,6 +37,9 @@ async function setup() {
   const receiver = await deployContract("Receiver");
   const erc1271 = await deployContract("MockERC1271");
   const multicall = await deployContract("Multicall");
+  const council = await deployContract("SecurityCouncil", [
+    councilOwner.account.address,
+  ]);
   const modifier = await deployContract("TestModifier", [
     owner.account.address,
     avatar.address,
@@ -59,7 +63,7 @@ async function setup() {
     data: poke(),
     operation: Operation.Call,
   };
-  return { avatar, receiver, erc1271, multicall, modifier, tx };
+  return { avatar, receiver, erc1271, multicall, council, modifier, tx };
 }
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
@@ -190,6 +194,39 @@ describe("Modifier — authentication", () => {
           { account: alice.account }
         );
       assert.deepEqual(result, [false, alreadyAuthenticated(f)]);
+    });
+
+    it("reverts with ModulePaused(modifier) when paused by the security council", async () => {
+      const f = await loadFixture(setup);
+      await f.modifier.write.setSecurityCouncil([f.council.address]);
+      await f.council.write.pause([f.modifier.address], asCouncilOwner);
+
+      // Even a moduleOnly function that does not call exec() is paused.
+      await assertions.revertWithCustomErrorWithArgs(
+        f.modifier.write.moduleOnlySentOrSignedByModule({
+          account: alice.account,
+        }),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+      await assertions.revertWithCustomErrorWithArgs(
+        f.modifier.write.execTransactionFromModule(
+          [f.tx.to, f.tx.value, f.tx.data, f.tx.operation],
+          { account: alice.account }
+        ),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+
+      // Owner can still manage modules and opt out while paused.
+      await f.modifier.write.setSecurityCouncil([zeroAddress]);
+      await f.modifier.write.execTransactionFromModule(
+        [f.tx.to, f.tx.value, f.tx.data, f.tx.operation],
+        { account: alice.account }
+      );
+      assert.equal(await f.receiver.read.pokes(), 1n);
     });
   });
 
@@ -562,6 +599,50 @@ describe("Modifier — authentication", () => {
         false
       );
       assert.equal(await f.receiver.read.pokes(), 0n);
+    });
+
+    it("reverts with ModulePaused(modifier) before ERC-1271 validation and without consuming the digest", async () => {
+      const f = await loadFixture(setup);
+      await f.modifier.write.setSecurityCouncil([f.council.address]);
+      const signature = await sign(f);
+      await f.council.write.pauseAll(asCouncilOwner);
+
+      await assertions.revertWithCustomErrorWithArgs(
+        f.modifier.write.execTransactionFromModuleSigned(
+          [f.tx, SALT, signature],
+          { account: charlie.account }
+        ),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+      assert.equal(
+        await f.modifier.read.consumed([alice.account.address, digestOf(f)]),
+        false
+      );
+
+      // ERC-1271 contract signer is not consulted while paused.
+      await f.erc1271.write.setMode([4]); // Mode.Revert
+      await assertions.revertWithCustomErrorWithArgs(
+        f.modifier.write.moduleOnlySignedSentOrSignedByModule(
+          [
+            moduleTxStructHash(f.tx, SALT),
+            concat([f.erc1271.address, "0xc0ffee"]),
+          ],
+          { account: charlie.account }
+        ),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+
+      // Once unpaused, the previously submitted signature executes cleanly.
+      await f.council.write.unpauseAll(asCouncilOwner);
+      await f.modifier.write.execTransactionFromModuleSigned(
+        [f.tx, SALT, signature],
+        { account: charlie.account }
+      );
+      assert.equal(await f.receiver.read.pokes(), 1n);
     });
   });
 

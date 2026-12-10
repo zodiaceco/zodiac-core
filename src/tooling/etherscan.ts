@@ -177,8 +177,7 @@ async function requestV2(
         signal,
       });
       json = (await response.json().catch(() => undefined)) as
-        | ExplorerResponse
-        | undefined;
+        ExplorerResponse | undefined;
       signal.throwIfAborted();
     } catch (error) {
       if (signal.aborted) {

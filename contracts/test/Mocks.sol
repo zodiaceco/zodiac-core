@@ -3,6 +3,7 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {BaseGuard, BaseModuleGuard} from "../guard/BaseGuard.sol";
 import {IERC165} from "../interfaces/IERC165.sol";
+import {ISecurityCouncil} from "../interfaces/ISecurityCouncil.sol";
 import {Operation} from "../core/Operation.sol";
 
 /* solhint-disable */
@@ -301,5 +302,61 @@ contract MockMastercopy {
 
   function boom() external pure {
     revert Boom();
+  }
+}
+
+/// @dev Security council whose answer to `isPaused` is set by the test.
+contract MockSecurityCouncil is IERC165 {
+  enum Mode {
+    Unpaused,
+    Paused,
+    Revert,
+    WriteState,
+    Short,
+    Empty,
+    InvalidBool
+  }
+
+  error CouncilReverted();
+
+  Mode public mode;
+  uint256 public writes;
+
+  function setMode(Mode _mode) external {
+    mode = _mode;
+  }
+
+  function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+    return
+      interfaceId == type(ISecurityCouncil).interfaceId ||
+      interfaceId == type(IERC165).interfaceId;
+  }
+
+  /// @dev Not `view`, so WriteState can attempt to mutate storage under STATICCALL.
+  function isPaused(address) external returns (bool) {
+    Mode _mode = mode;
+    if (_mode == Mode.Revert) revert CouncilReverted();
+    if (_mode == Mode.WriteState) {
+      writes++;
+      return false;
+    }
+    if (_mode == Mode.Short) {
+      assembly {
+        mstore(0, 0)
+        return(0, 3)
+      }
+    }
+    if (_mode == Mode.Empty) {
+      assembly {
+        return(0, 0)
+      }
+    }
+    if (_mode == Mode.InvalidBool) {
+      assembly {
+        mstore(0, 2)
+        return(0, 32)
+      }
+    }
+    return _mode == Mode.Paused;
   }
 }
