@@ -17,12 +17,13 @@ npm install @zodiaceco/core-contracts
 
 Import from `@zodiaceco/core-contracts/contracts/...`:
 
-- [`core/Module.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/core/Module.sol) — base contract for modules enabled on an Avatar (`exec`, `execAndReturnData`).
+- [`core/Module.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/core/Module.sol) — base contract for modules enabled on an Avatar (`exec`, `execAndReturnData`, opt-in `securityCouncil` emergency pause).
 - [`core/Modifier.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/core/Modifier.sol) — sits between modules and an Avatar (`IAvatar`) with `moduleOnly` and EIP-712/ERC-1271 `moduleOnlySigned` auth.
 - [`core/GuardableModule.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/core/GuardableModule.sol), [`core/GuardableModifier.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/core/GuardableModifier.sol) — `Module` and `Modifier` with optional pre/post transaction guards.
+- [`council/Pausable.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/council/Pausable.sol), [`council/SecurityCouncil.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/council/SecurityCouncil.sol) — opt-in emergency pause base (`Pausable`) and pause registry controlled by an immutable owner (`SecurityCouncil`).
 - [`guard/BaseGuard.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/guard/BaseGuard.sol) — `BaseGuard` and `BaseModuleGuard` base implementations.
 - [`factory/ModuleProxyFactory.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/factory/ModuleProxyFactory.sol) — deploys deterministic minimal proxies pointing to a mastercopy.
-- [`interfaces/IAvatar.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/interfaces/IAvatar.sol), [`interfaces/IGuard.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/interfaces/IGuard.sol) — core Avatar and Guard interfaces.
+- [`interfaces/IAvatar.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/interfaces/IAvatar.sol), [`interfaces/IGuard.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/interfaces/IGuard.sol), [`interfaces/ISecurityCouncil.sol`](https://github.com/zodiaceco/zodiac-core/blob/master/contracts/interfaces/ISecurityCouncil.sol) — core Avatar, Guard, and Security Council interfaces.
 
 ## TypeScript Helpers
 

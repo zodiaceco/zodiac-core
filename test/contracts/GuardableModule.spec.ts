@@ -11,7 +11,8 @@ import { salt } from "../helpers/signing";
 
 const chain = await startChain();
 const { deployContract, loadFixture, assertions, testClient } = chain;
-const [owner] = chain.walletClients;
+const [owner, councilOwner] = chain.walletClients;
+const asCouncilOwner = { account: councilOwner.account };
 
 after(() => chain.stop());
 
@@ -20,6 +21,9 @@ async function setup() {
   const receiver = await deployContract("Receiver");
   const guard = await deployContract("MockModuleGuard");
   const otherGuard = await deployContract("MockModuleGuard");
+  const council = await deployContract("SecurityCouncil", [
+    councilOwner.account.address,
+  ]);
   const module = await deployContract("TestGuardableModule", [
     owner.account.address,
     avatar.address,
@@ -29,7 +33,7 @@ async function setup() {
     address: avatar.address,
     value: parseEther("1"),
   });
-  return { avatar, receiver, guard, otherGuard, module };
+  return { avatar, receiver, guard, otherGuard, council, module };
 }
 
 async function setupWithGuard() {
@@ -216,5 +220,32 @@ for (const variant of [
         ]);
       });
     }
+
+    it("reverts with ModulePaused(module) before consulting the guard when paused", async () => {
+      const f = await loadFixture(setupWithGuard);
+      await f.module.write.setSecurityCouncil([f.council.address]);
+      await f.guard.write.setFailPreCheck([true]);
+      await f.council.write.pause([f.module.address], asCouncilOwner);
+
+      await assertions.revertWithCustomErrorWithArgs(
+        write(f, pokeTx(f)),
+        f.module,
+        "ModulePaused",
+        [f.module.address]
+      );
+      assert.equal(await f.receiver.read.pokes(), 0n);
+
+      await f.guard.write.setFailPreCheck([false]);
+      await f.council.write.unpause([f.module.address], asCouncilOwner);
+      const events = await assertions.events(write(f, pokeTx(f)), [
+        f.avatar,
+        f.guard,
+      ]);
+      assert.deepEqual(
+        events.map((e) => e.eventName),
+        ["PreChecked", variant.event, "PostChecked"]
+      );
+      assert.equal(await f.receiver.read.pokes(), 1n);
+    });
   });
 }

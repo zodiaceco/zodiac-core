@@ -86,6 +86,8 @@ abstract contract Modifier is
       revert AlreadyAuthenticated();
     }
 
+    _requireNotPaused();
+
     if (modules[msg.sender] == address(0)) {
       revert NotAuthorized(msg.sender);
     }
@@ -106,6 +108,8 @@ abstract contract Modifier is
     if (_authenticatedModule != address(0)) {
       revert AlreadyAuthenticated();
     }
+
+    _requireNotPaused();
 
     bytes32 hash = hashTypedData(structHash);
     address signer = signedBy(hash, signature);

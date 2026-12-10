@@ -16,7 +16,8 @@ import {
 
 const chain = await startChain();
 const { deployContract, loadFixture, assertions } = chain;
-const [owner, alice, bob, charlie] = chain.walletClients;
+const [owner, alice, bob, charlie, councilOwner] = chain.walletClients;
+const asCouncilOwner = { account: councilOwner.account };
 
 after(() => chain.stop());
 
@@ -27,6 +28,9 @@ async function setup() {
   const avatar = await deployContract("MockAvatar");
   const receiver = await deployContract("Receiver");
   const guard = await deployContract("MockModuleGuard");
+  const council = await deployContract("SecurityCouncil", [
+    councilOwner.account.address,
+  ]);
   const modifier = await deployContract("TestGuardableModifier", [
     owner.account.address,
     avatar.address,
@@ -34,7 +38,7 @@ async function setup() {
   ]);
   await modifier.write.enableModule([alice.account.address]);
   await modifier.write.enableModule([bob.account.address]);
-  return { avatar, receiver, guard, modifier };
+  return { avatar, receiver, guard, council, modifier };
 }
 
 async function setupWithGuard() {
@@ -50,12 +54,14 @@ for (const variant of [
     name: "exec",
     direct: "execTransactionFromModule",
     signed: "execTransactionFromModuleSigned",
+    withoutModuleOnly: "execWithoutModuleOnly",
     event: "ExecTransactionFromModule",
   },
   {
     name: "execAndReturnData",
     direct: "execTransactionFromModuleReturnData",
     signed: "execTransactionFromModuleReturnDataSigned",
+    withoutModuleOnly: "execAndReturnDataWithoutModuleOnly",
     event: "ExecTransactionFromModuleReturnData",
   },
 ] as const) {
@@ -266,5 +272,66 @@ for (const variant of [
         ]);
       });
     }
+
+    it("reverts with ModulePaused(modifier) before consulting the guard on direct and signed calls", async () => {
+      const f = await loadFixture(setupWithGuard);
+      await f.modifier.write.setSecurityCouncil([f.council.address]);
+      await f.guard.write.setFailPreCheck([true]);
+      await f.council.write.pause([f.modifier.address], asCouncilOwner);
+
+      const tx = pokeTx(f);
+      const signature = await sign(f, tx);
+      await assertions.revertWithCustomErrorWithArgs(
+        write(f, tx),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+      await assertions.revertWithCustomErrorWithArgs(
+        writeSigned(f, tx, signature),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+      assert.equal(await f.receiver.read.pokes(), 0n);
+
+      await f.guard.write.setFailPreCheck([false]);
+      await f.council.write.unpause([f.modifier.address], asCouncilOwner);
+      await assertions.emit(
+        writeSigned(f, tx, signature),
+        f.guard,
+        "PostChecked"
+      );
+      assert.equal(await f.receiver.read.pokes(), 1n);
+    });
+
+    it("reverts with ModulePaused(modifier) before consulting the guard on a whenNotPaused entry point without moduleOnly", async () => {
+      const f = await loadFixture(setupWithGuard);
+      await f.modifier.write.setSecurityCouncil([f.council.address]);
+      const tx = pokeTx(f);
+      // Sent by charlie, who is not a module: guarded by `whenNotPaused` on the entry point.
+      const writeWithoutModuleOnly = () =>
+        invoke.write(
+          f.modifier,
+          variant.withoutModuleOnly,
+          [tx.to, tx.value, tx.data, tx.operation],
+          { account: charlie.account }
+        );
+
+      await f.guard.write.setFailPreCheck([true]);
+      await f.council.write.pause([f.modifier.address], asCouncilOwner);
+      await assertions.revertWithCustomErrorWithArgs(
+        writeWithoutModuleOnly(),
+        f.modifier,
+        "ModulePaused",
+        [f.modifier.address]
+      );
+      assert.equal(await f.receiver.read.pokes(), 0n);
+
+      await f.guard.write.setFailPreCheck([false]);
+      await f.council.write.unpause([f.modifier.address], asCouncilOwner);
+      await assertions.emit(writeWithoutModuleOnly(), f.guard, "PostChecked");
+      assert.equal(await f.receiver.read.pokes(), 1n);
+    });
   });
 }
