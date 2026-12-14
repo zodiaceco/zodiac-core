@@ -17,7 +17,7 @@ type Request = {
 const artifact = {
   contractName: "TestModule",
   sourceName: "contracts/test/TestContracts.sol",
-  compilerVersion: "v0.8.30+commit.73712a01",
+  compilerVersion: "v0.8.39+commit.ce47f2c8",
   compilerInput: { language: "Solidity", sources: {} },
   address: addr(1),
   constructorArgs: { types: ["address", "uint256"], values: [addr(2), 3n] },

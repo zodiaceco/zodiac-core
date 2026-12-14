@@ -5,7 +5,7 @@
     "rootDir": "./src",
     "module": "commonjs",
     "moduleResolution": "bundler",
-    "allowImportingTsExtensions": false,
+    "verbatimModuleSyntax": false,
     "declaration": false,
     "noEmit": false,
     "types": []

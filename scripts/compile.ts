@@ -18,6 +18,14 @@ import { join, relative } from "node:path";
 
 import solc from "solc";
 
+const SOLC_VERSION = "0.8.39";
+
+if (solc.version().split("+")[0] !== SOLC_VERSION) {
+  throw new Error(
+    `Expected solc ${SOLC_VERSION}, found ${solc.version()}: reinstall dependencies`
+  );
+}
+
 const root = join(import.meta.dirname, "..");
 const sourcesDir = join(root, "contracts");
 const outFile = join(root, "build", "contracts.ts");
