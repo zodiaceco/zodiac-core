@@ -1,0 +1,9 @@
+# Generated outputs.
+build
+dist
+coverage
+
+# Not owned by this codebase.
+LICENSE
+.github/ISSUE_TEMPLATE
+.github/PULL_REQUEST_TEMPLATE.md

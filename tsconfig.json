@@ -9,10 +9,5 @@
     "types": ["bun"],
     "noEmit": true
   },
-  "include": [
-    "src",
-    "test",
-    "scripts",
-    "build/contracts.ts"
-  ]
+  "include": ["src", "test", "scripts", "build/contracts.ts"]
 }
