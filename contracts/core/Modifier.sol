@@ -20,7 +20,7 @@ abstract contract Modifier is
   address internal constant SENTINEL_MODULES = address(0x1);
   /// Mapping of modules.
   mapping(address => address) internal modules;
-  /// Authenticated module for the current moduleOnly call.
+  /// Authenticated module for the active call; doubles as reentrancy lock.
   address private transient _authenticatedModule;
 
   /// `sender` is not an authorized module.
@@ -79,10 +79,11 @@ abstract contract Modifier is
     Operation operation
   ) public virtual returns (bool success, bytes memory returnData);
 
-  /// @dev Authenticates a direct call from an enabled module.
+  /// @dev Authenticates a direct call from an enabled module; non-reentrant.
   /// @notice Can only be called by enabled modules.
   modifier moduleOnly() {
     if (_authenticatedModule != address(0)) {
+      // non-reentrant
       revert AlreadyAuthenticated();
     }
 
@@ -97,15 +98,13 @@ abstract contract Modifier is
     _authenticatedModule = address(0);
   }
 
-  /// @dev Authenticates a relayed call signed by an enabled module using EIP-712.
-  ///      The inheriting contract defines the typed message and supplies its struct
-  ///      hash. This contract applies its domain separator (chain ID and verifying
-  ///      contract) to produce the EIP-712 digest before verification.
-  /// @param structHash EIP-712 struct hash (`hashStruct(message)`) supplied by the
-  ///        inheriting contract.
-  /// @param signature Signature over the EIP-712 digest.
+  /// @dev Authenticates an EIP-712 signed call from an enabled module; non-reentrant.
+  ///      Consumes the digest to prevent replay.
+  /// @param structHash EIP-712 struct hash of the signed message.
+  /// @param signature EOA or ERC-1271 signature over the EIP-712 digest.
   modifier moduleOnlySigned(bytes32 structHash, bytes calldata signature) {
     if (_authenticatedModule != address(0)) {
+      // non-reentrant
       revert AlreadyAuthenticated();
     }
 
