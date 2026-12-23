@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 
-import { encodeFunctionData, parseEther, zeroAddress, type Hex } from "viem";
+import {
+  encodeFunctionData,
+  keccak256,
+  parseEther,
+  toHex,
+  zeroAddress,
+  type Hex,
+} from "viem";
 
 import { startChain } from "../helpers/chain";
 import { Operation } from "../helpers/constants";
 import { fail, failedError, poke, succeed, succeeded } from "../helpers/calls";
 import * as invoke from "../helpers/invoke";
-import { salt } from "../helpers/signing";
 
 const chain = await startChain();
 const { deployContract, loadFixture, assertions, testClient } = chain;
@@ -45,7 +51,7 @@ async function setupWithGuard() {
 type Fixture = Awaited<ReturnType<typeof setup>>;
 type Tx = { to: `0x${string}`; value: bigint; data: Hex; operation: Operation };
 
-const MODULE_TX_HASH = salt("module tx hash");
+const MODULE_TX_HASH = keccak256(toHex("module tx hash"));
 
 for (const variant of [
   {

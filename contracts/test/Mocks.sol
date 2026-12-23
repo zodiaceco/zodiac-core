@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-only
-pragma solidity >=0.8.28 <0.9.0;
+pragma solidity >=0.8.28;
 
 import {BaseGuard, BaseModuleGuard} from "../guard/BaseGuard.sol";
 import {IERC165} from "../interfaces/IERC165.sol";
@@ -191,71 +191,6 @@ contract MockUnsupportedInterface is IERC165 {
   }
 }
 
-/// @dev ERC-1271 signer whose answer is set by the test.
-contract MockERC1271 {
-  enum Mode {
-    Magic,
-    OtherValue,
-    Short,
-    Empty,
-    Revert,
-    WriteState
-  }
-
-  Mode public mode;
-  bool public strict;
-  bytes32 public expectedHash;
-  bytes public expectedSignature;
-  uint256 public writes;
-
-  function setMode(Mode _mode) external {
-    mode = _mode;
-  }
-
-  /// @dev Answers with the magic value only for this hash and signature.
-  function expect(bytes32 hash, bytes calldata signature) external {
-    strict = true;
-    expectedHash = hash;
-    expectedSignature = signature;
-  }
-
-  /// @dev Not `view`, so WriteState can try to write under STATICCALL.
-  function isValidSignature(
-    bytes32 hash,
-    bytes calldata signature
-  ) external returns (bytes4) {
-    Mode _mode = mode;
-    if (_mode == Mode.Revert) revert("MockERC1271: reverted");
-    if (_mode == Mode.WriteState) {
-      writes++;
-      return 0x1626ba7e;
-    }
-    if (_mode == Mode.Short) {
-      assembly {
-        mstore(
-          0,
-          0x1626ba7e00000000000000000000000000000000000000000000000000000000
-        )
-        return(0, 3)
-      }
-    }
-    if (_mode == Mode.Empty) {
-      assembly {
-        return(0, 0)
-      }
-    }
-    if (_mode == Mode.OtherValue) return 0xdeadbeef;
-    if (
-      strict &&
-      (hash != expectedHash ||
-        keccak256(signature) != keccak256(expectedSignature))
-    ) {
-      return 0xdeadbeef;
-    }
-    return 0x1626ba7e;
-  }
-}
-
 /// @dev Runs several calls in one transaction, bubbling the first revert.
 contract Multicall {
   struct Call {
@@ -263,10 +198,7 @@ contract Multicall {
     bytes data;
   }
 
-  function multicall(
-    Call[] calldata calls
-  ) external returns (bytes[] memory results) {
-    results = new bytes[](calls.length);
+  function multicall(Call[] calldata calls) external {
     for (uint256 i = 0; i < calls.length; i++) {
       (bool success, bytes memory returnData) = calls[i].target.call(
         calls[i].data
@@ -276,7 +208,6 @@ contract Multicall {
           revert(add(returnData, 32), mload(returnData))
         }
       }
-      results[i] = returnData;
     }
   }
 }

@@ -8,6 +8,7 @@ import {
   getContractAddress,
   keccak256,
   toFunctionSelector,
+  toHex,
   zeroAddress,
   type Address,
   type Hex,
@@ -17,7 +18,6 @@ import { MockMastercopy, Receiver } from "../../build/contracts";
 import { bytecode as canonicalBytecode } from "../../src/factory/proxyFactory";
 import { startChain } from "../helpers/chain";
 import { addr } from "../helpers/constants";
-import { salt as makeSalt } from "../helpers/signing";
 
 const chain = await startChain();
 const {
@@ -318,7 +318,7 @@ describe("ModuleProxyFactory", () => {
 });
 
 describe("SingletonFactory", () => {
-  const SALT = makeSalt("singleton");
+  const SALT = keccak256(toHex("singleton"));
   const singletonAddress = (f: Fixture, initCode: Hex, salt: Hex) =>
     getContractAddress({
       opcode: "CREATE2",
@@ -341,7 +341,7 @@ describe("SingletonFactory", () => {
 
   it("deploys the same init code elsewhere for a different salt", async () => {
     const f = await loadFixture(setup);
-    const other = makeSalt("other");
+    const other = keccak256(toHex("other"));
     await f.singletonFactory.write.deploy([Receiver.bytecode, SALT]);
     const { result } = await f.singletonFactory.simulate.deploy([
       Receiver.bytecode,

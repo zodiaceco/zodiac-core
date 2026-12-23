@@ -1,31 +1,11 @@
 // SPDX-License-Identifier: LGPL-3.0-only
-pragma solidity >=0.8.28 <0.9.0;
+pragma solidity >=0.8.28;
 
 import {GuardableModifier} from "../core/GuardableModifier.sol";
 import {GuardableModule} from "../core/GuardableModule.sol";
 import {Modifier} from "../core/Modifier.sol";
 import {Module} from "../core/Module.sol";
 import {Operation} from "../core/Operation.sol";
-import {SignatureChecker} from "../signature/SignatureChecker.sol";
-import {ModuleTx, moduleTxStructHash} from "./TestTypedData.sol";
-
-/* solhint-disable */
-
-/// @dev Exposes SignatureChecker's internal functions.
-contract TestSignatureChecker is SignatureChecker {
-  function exposeHashTypedData(
-    bytes32 structHash
-  ) external view returns (bytes32) {
-    return hashTypedData(structHash);
-  }
-
-  function exposeSignedBy(
-    bytes32 hash,
-    bytes calldata signature
-  ) external view returns (address) {
-    return signedBy(hash, signature);
-  }
-}
 
 /// @dev Concrete Module for tests. `setUp` takes `(owner, avatar, target)`.
 contract TestModule is Module {
@@ -137,36 +117,6 @@ contract TestModifier is Modifier {
     return execAndReturnData(to, value, data, operation);
   }
 
-  function execTransactionFromModuleSigned(
-    ModuleTx calldata moduleTx,
-    bytes32 salt,
-    bytes calldata signature
-  )
-    external
-    moduleOnlySigned(moduleTxStructHash(moduleTx, salt), signature)
-    returns (bool)
-  {
-    return exec(moduleTx.to, moduleTx.value, moduleTx.data, moduleTx.operation);
-  }
-
-  function execTransactionFromModuleReturnDataSigned(
-    ModuleTx calldata moduleTx,
-    bytes32 salt,
-    bytes calldata signature
-  )
-    external
-    moduleOnlySigned(moduleTxStructHash(moduleTx, salt), signature)
-    returns (bool, bytes memory)
-  {
-    return
-      execAndReturnData(
-        moduleTx.to,
-        moduleTx.value,
-        moduleTx.data,
-        moduleTx.operation
-      );
-  }
-
   /// @dev Reaches `exec` without `moduleOnly`, using `whenNotPaused` directly
   ///      as an entry point that executes an already queued transaction does.
   function execWithoutModuleOnly(
@@ -188,50 +138,10 @@ contract TestModifier is Modifier {
     return execAndReturnData(to, value, data, operation);
   }
 
-  /// @dev sentOrSignedByModule() outside of any authenticated call.
-  function exposeSentOrSignedByModule() external view returns (address) {
-    return sentOrSignedByModule();
-  }
+  function moduleOnlyNoop() public moduleOnly {}
 
-  function moduleOnlySentOrSignedByModule()
-    external
-    moduleOnly
-    returns (address)
-  {
-    return sentOrSignedByModule();
-  }
-
-  function moduleOnlySignedSentOrSignedByModule(
-    bytes32 structHash,
-    bytes calldata signature
-  ) external moduleOnlySigned(structHash, signature) returns (address) {
-    return sentOrSignedByModule();
-  }
-
-  function moduleOnlyNestedInModuleOnly()
-    external
-    moduleOnly
-    returns (address)
-  {
-    return _moduleOnly();
-  }
-
-  function moduleOnlySignedNestedInModuleOnly(
-    bytes32 structHash,
-    bytes calldata signature
-  ) external moduleOnly returns (address) {
-    return _moduleOnlySigned(structHash, signature);
-  }
-
-  function _moduleOnly() private moduleOnly returns (address) {
-    return sentOrSignedByModule();
-  }
-
-  function _moduleOnlySigned(
-    bytes32 structHash,
-    bytes calldata signature
-  ) private moduleOnlySigned(structHash, signature) returns (address) {
-    return sentOrSignedByModule();
+  function moduleOnlyNestedInModuleOnly() external moduleOnly {
+    moduleOnlyNoop();
   }
 }
 
