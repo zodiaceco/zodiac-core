@@ -13,11 +13,11 @@ const manifest = JSON.parse(
 );
 
 /**
- * The source file a build output comes from: the builds compile `src/` into
- * `dist/esm` and `dist/cjs`, keeping the file layout.
+ * The source file a build output comes from: the build compiles `src/` into
+ * `dist/`, keeping the file layout.
  */
 function sourceOf(output: string) {
-  const match = /^\.\/dist\/(?:esm|cjs)\/(.+?)(?:\.d\.ts|\.js)$/.exec(output);
+  const match = /^\.\/dist\/(.+?)(?:\.d\.ts|\.js)$/.exec(output);
   assert.ok(match, `${output} is not a build output`);
   return join(src, `${match[1]}.ts`);
 }
@@ -90,7 +90,7 @@ describe("package exports", () => {
   ] as const) {
     it(`maps "${subpath}" in package.json to the build of src/${entry}`, () => {
       const targets = manifest.exports[subpath];
-      assert.deepEqual(Object.keys(targets), ["types", "import", "require"]);
+      assert.deepEqual(Object.keys(targets), ["types", "default"]);
       for (const target of Object.values<string>(targets)) {
         assert.equal(sourceOf(target), join(src, entry), target);
       }
@@ -98,8 +98,8 @@ describe("package exports", () => {
     });
   }
 
-  it("maps main, module and types in package.json to the build of src/index.ts", () => {
-    for (const field of ["main", "module", "types"]) {
+  it("maps main and types in package.json to the build of src/index.ts", () => {
+    for (const field of ["main", "types"]) {
       assert.equal(sourceOf(manifest[field]), join(src, "index.ts"), field);
     }
   });

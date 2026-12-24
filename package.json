@@ -5,26 +5,23 @@
   "author": "Auryn Macmillan <auryn@gnosisguild.org>",
   "license": "LGPL-3.0+",
   "type": "module",
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/esm/index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "typesVersions": {
     "*": {
       "tooling": [
-        "dist/esm/tooling.d.ts"
+        "dist/tooling.d.ts"
       ]
     }
   },
   "exports": {
     ".": {
-      "types": "./dist/esm/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./tooling": {
-      "types": "./dist/esm/tooling.d.ts",
-      "import": "./dist/esm/tooling.js",
-      "require": "./dist/cjs/tooling.js"
+      "types": "./dist/tooling.d.ts",
+      "default": "./dist/tooling.js"
     },
     "./contracts/*": "./contracts/*",
     "./package.json": "./package.json"
@@ -43,13 +40,11 @@
   "scripts": {
     "clean": "rm -rf dist build",
     "compile": "bun scripts/compile.ts",
-    "build": "rm -rf dist && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json",
-    "postbuild": "bun postbuild.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test": "bun run compile && bun test",
     "typecheck": "bun run compile && tsc -p tsconfig.json --noEmit",
-    "format": "bun run format:sol && bun run format:ts",
-    "format:sol": "prettier --write --plugin=prettier-plugin-solidity ./contracts/**/*.sol",
-    "format:ts": "prettier --write ./src/**/*.ts ./test/**/*.ts ./scripts/**/*.ts"
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check"
   },
   "directories": {
     "test": "test"
@@ -59,14 +54,14 @@
     "url": "git+https://github.com/zodiaceco/zodiac-core.git"
   },
   "devDependencies": {
-    "@types/node": "24.19.4",
-    "prettier": "3.10.1",
+    "@types/bun": "1.5.0",
+    "prettier": "3.10.3",
     "prettier-plugin-solidity": "2.5.0",
-    "solc": "0.8.30",
-    "typescript": "7.0.2"
+    "solc": "0.8.39",
+    "typescript": "7.1.2"
   },
   "dependencies": {
-    "viem": "^2.58.8"
+    "viem": "^2.58.14"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }

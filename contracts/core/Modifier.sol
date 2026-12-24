@@ -1,27 +1,20 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 // Copyright (c) 2026 Zodiac Labs GmbH
 // Zodiac Core Contracts
-pragma solidity >=0.8.28 <0.9.0;
+pragma solidity >=0.8.28;
 
-import {ExecutionTracker} from "../signature/ExecutionTracker.sol";
 import {IAvatar} from "../interfaces/IAvatar.sol";
 import {Module} from "./Module.sol";
-import {SignatureChecker} from "../signature/SignatureChecker.sol";
 
 import "./Operation.sol";
 
 /// @title Modifier Interface - A contract that sits between a Module and an Avatar and enforce some additional logic.
-abstract contract Modifier is
-  Module,
-  ExecutionTracker,
-  SignatureChecker,
-  IAvatar
-{
+abstract contract Modifier is Module, IAvatar {
   address internal constant SENTINEL_MODULES = address(0x1);
   /// Mapping of modules.
   mapping(address => address) internal modules;
-  /// Authenticated module for the current moduleOnly call.
-  address private transient _authenticatedModule;
+  /// Reentrancy lock: 1 while a `moduleOnly` call runs.
+  uint256 private transient _reentrancyLock;
 
   /// `sender` is not an authorized module.
   /// @param sender The address of the sender.
@@ -39,19 +32,11 @@ abstract contract Modifier is
   /// `module` is already enabled.
   error AlreadyEnabledModule(address module);
 
-  /// @dev `setModules()` was already called.
+  /// @dev `setupModules()` was already called.
   error SetupModulesAlreadyCalled();
 
-  /// @dev A module authentication context is already active.
-  error AlreadyAuthenticated();
-
-  /*
-    --------------------------------------------------
-    You must override both of the following virtual functions,
-    execTransactionFromModule() and execTransactionFromModuleReturnData().
-    It is recommended that implementations of both functions use the
-    parameterless moduleOnly() modifier.
-    */
+  /// @dev A call protected by `moduleOnly` is already active.
+  error ReentrantCall();
 
   /// @dev Passes a transaction to the modifier.
   /// @notice Can only be called by enabled modules.
@@ -79,56 +64,23 @@ abstract contract Modifier is
     Operation operation
   ) public virtual returns (bool success, bytes memory returnData);
 
-  /// @dev Authenticates a direct call from an enabled module.
-  /// @notice Can only be called by enabled modules.
+  /// @dev Restricts calls to enabled modules and prevents reentrancy while executing.
   modifier moduleOnly() {
-    if (_authenticatedModule != address(0)) {
-      revert AlreadyAuthenticated();
+    if (_reentrancyLock != 0) {
+      revert ReentrantCall();
     }
 
-    if (modules[msg.sender] == address(0)) {
+    if (isPaused()) {
+      revert ModulePaused(address(this));
+    }
+
+    if (!isModuleEnabled(msg.sender)) {
       revert NotAuthorized(msg.sender);
     }
 
-    _authenticatedModule = msg.sender;
+    _reentrancyLock = 1;
     _;
-    _authenticatedModule = address(0);
-  }
-
-  /// @dev Authenticates a relayed call signed by an enabled module using EIP-712.
-  ///      The inheriting contract defines the typed message and supplies its struct
-  ///      hash. This contract applies its domain separator (chain ID and verifying
-  ///      contract) to produce the EIP-712 digest before verification.
-  /// @param structHash EIP-712 struct hash (`hashStruct(message)`) supplied by the
-  ///        inheriting contract.
-  /// @param signature Signature over the EIP-712 digest.
-  modifier moduleOnlySigned(bytes32 structHash, bytes calldata signature) {
-    if (_authenticatedModule != address(0)) {
-      revert AlreadyAuthenticated();
-    }
-
-    bytes32 hash = hashTypedData(structHash);
-    address signer = signedBy(hash, signature);
-    if (signer == address(0) || modules[signer] == address(0)) {
-      revert NotAuthorized(msg.sender);
-    }
-
-    if (consumed[signer][hash]) {
-      revert HashAlreadyConsumed(hash);
-    }
-
-    consumed[signer][hash] = true;
-    emit HashExecuted(hash);
-
-    _authenticatedModule = signer;
-    _;
-    _authenticatedModule = address(0);
-  }
-
-  /// @dev Returns the module authenticated for the current execution context.
-  /// @return The module that directly called or signed the current execution.
-  function sentOrSignedByModule() internal view returns (address) {
-    return _authenticatedModule;
+    _reentrancyLock = 0;
   }
 
   /// @dev Disables a module on the modifier.

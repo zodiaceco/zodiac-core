@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 // Copyright (c) 2026 Zodiac Labs GmbH
 // Zodiac Core Contracts
-pragma solidity >=0.8.28 <0.9.0;
+pragma solidity >=0.8.28;
 
 import {Guardable} from "../guard/Guardable.sol";
 import {IAvatar} from "../interfaces/IAvatar.sol";
@@ -31,7 +31,7 @@ abstract contract GuardableModifier is Guardable, Modifier {
         value,
         data,
         operation,
-        sentOrSignedByModule()
+        msg.sender
       );
     }
     success = IAvatar(target).execTransactionFromModule(
@@ -68,7 +68,7 @@ abstract contract GuardableModifier is Guardable, Modifier {
         value,
         data,
         operation,
-        sentOrSignedByModule()
+        msg.sender
       );
     }
 

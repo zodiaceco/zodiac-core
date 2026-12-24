@@ -21,7 +21,7 @@ import {
 import deployMastercopy from "./deployMastercopy.js";
 import waitForTransaction from "./waitForTransaction.js";
 
-import { EIP1193Provider } from "../types.js";
+import type { EIP1193Provider } from "../types.js";
 
 /**
  * Deploys Nick's factory, the ERC-2470 factory, and the ModuleProxyFactory on

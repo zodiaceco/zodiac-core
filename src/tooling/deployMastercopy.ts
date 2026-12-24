@@ -9,7 +9,7 @@ import predictSingletonAddress, {
 
 import waitForTransaction from "./waitForTransaction.js";
 
-import { Create2Args, EIP1193Provider } from "../types.js";
+import type { Create2Args, EIP1193Provider } from "../types.js";
 
 /**
  * Deploys a mastercopy via a singleton factory. Returns `noop: true` if

@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig",
   "compilerOptions": {
-    "outDir": "dist/esm",
+    "outDir": "dist",
     "rootDir": "./src",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
